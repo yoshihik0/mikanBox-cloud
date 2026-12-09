@@ -345,3 +345,13 @@ test('HEAD_JS: the first marker outside comments receives the scripts once; othe
   assert.ok(html.includes('<!-- {{HEAD_JS}} -->'));
   assert.doesNotMatch(html.replace('<!-- {{HEAD_JS}} -->',''),/head_js/i);
 });
+
+test('HEAD_JS and HEAD_CSS written as code examples stay literal',async()=>{
+  const value=env();await saveSettings(value,{...site});
+  await saveComponent(value,'_layout',{html:'<html><head>{{HEAD_CSS}}{{HEAD_JS}}</head><body>{{CONTENT}}</body></html>',is_wrapper:true,css:'.x{color:red}'});
+  await savePage(value,'code',{title:'Code',status:'draft',content_md:'Write `{{HEAD_JS}}` or `{{HEAD_CSS}}`.\n\n```\n{{HEAD_JS}}\n```',js:'window.page=1;'});
+  const html=(await new MikanBoxRenderer(value,site,request).render('code',true)).html;
+  assert.ok(html.includes('<code>{{HEAD_JS}}</code>'));assert.ok(html.includes('<code>{{HEAD_CSS}}</code>'));
+  assert.equal(html.split('{{HEAD_JS}}').length-1,2);
+  assert.ok(html.indexOf('window.page=1;')<html.indexOf('</head>'));assert.ok(html.indexOf('.x{color:red}')<html.indexOf('</head>'));
+});

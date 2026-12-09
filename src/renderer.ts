@@ -377,10 +377,10 @@ export class MikanBoxRenderer {
     html = this.enforceStandardMode(html);
     if (pageData.js) this.javascriptBuffer.set('page:'+pageId, pageData.js);
     const jsTags = [...this.javascriptBuffer.values()].map(js=>`<script>${js.replace(/<\/script/gi, '<\\/script')}</script>`).join('\n');
-    // {{HEAD_JS}}: the first one outside comments and raw-text elements receives the scripts (like
+    // {{HEAD_JS}}: the first one outside comments, raw-text elements and code examples receives the scripts (like
     // {{HEAD_CSS}}); any others are removed, so no script runs twice. Without one, before </body>.
     let jsInserted=false;
-    html=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>|\{\{\s*HEAD_JS\s*\}\}/gi,match=>{
+    html=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title|code|pre)\b[^>]*>[\s\S]*?<\/\1\s*>|\{\{\s*HEAD_JS\s*\}\}/gi,match=>{
       if(!match.startsWith('{{'))return match;
       if(jsInserted)return '';
       jsInserted=true;return jsTags;
@@ -479,14 +479,14 @@ export class MikanBoxRenderer {
   private embedCss(html: string, cssTag: string, hasCss: boolean): string {
     // Comments and raw-text elements contain examples/code, not insertion points.
     let inserted = false;
-    html = html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>|\{\{\s*HEAD_CSS\s*\}\}/gi, match => {
+    html = html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title|code|pre)\b[^>]*>[\s\S]*?<\/\1\s*>|\{\{\s*HEAD_CSS\s*\}\}/gi, match => {
       if (!match.startsWith('{{')) return match;
       if (inserted) return '';
       inserted = true;
       return cssTag;
     });
     if (inserted || !hasCss) return html;
-    const pattern = /<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>|(?<head><\/head\s*>)/gi;
+    const pattern = /<!--[\s\S]*?-->|<(script|style|textarea|title|code|pre)\b[^>]*>[\s\S]*?<\/\1\s*>|(?<head><\/head\s*>)/gi;
     for (const match of html.matchAll(pattern)) {
       if (match.groups?.head) {
         const offset = match.index!;
