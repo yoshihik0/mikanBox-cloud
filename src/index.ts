@@ -59,7 +59,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   // Everything with an extension lives at /id.<extension>: .html for HTML, .md for the Markdown version, data formats by their own.
   const extension=rawId.match(/^(.+)\.(html|md|json|xml|csv|txt|js|css)$/);
-  const id=extension&&!['sitemap.xml','rss.xml','podcast.xml'].includes(rawId)?extension[1]:rawId;
+  // A public XML page "podcast" takes /podcast.xml over from the built-in feed.
+  const podcastPage=rawId==='podcast.xml'&&await (async()=>{const page=await loadPage(env,'podcast');return !!page&&isPublicStatus(page.status)&&pageOutputFormat(page)==='xml';})();
+  const id=extension&&(podcastPage||!['sitemap.xml','rss.xml','podcast.xml'].includes(rawId))?extension[1]:rawId;
   const ext=extension&&id!==rawId?extension[2]:null;
   const feed={ 'sitemap.xml':generateSitemapXml,'rss.xml':generateRssXml,'podcast.xml':generatePodcastXml }[id];
   if(feed)return new Response(await feed(env,settings,request),{headers:{'Content-Type':id==='sitemap.xml'?'application/xml; charset=utf-8':'application/rss+xml; charset=utf-8'}});

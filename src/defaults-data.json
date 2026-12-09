@@ -280,6 +280,15 @@
         "is_ai_doc": false,
         "memo": "目録（JSON）の1件分です。{{NAV_CARDS:カテゴリ:json_item:sep=,}} で、ページごとにこの形のデータを並べます。値はJSONに合わせてエスケープされます。"
       },
+      "podcast_item": {
+        "html": "<item>\n  <title>{{TITLE}}</title>\n  <link>{{PAGE_URL}}</link>\n  <guid>{{PAGE_URL}}</guid>\n  <description>{{DESCRIPTION}}</description>\n  <pubDate>{{UPDATE_DATE:RFC}}</pubDate>\n  <enclosure url=\"{{MEDIA_URL}}{{POST_MD::AUDIO_FILE}}\" length=\"{{POST_MD::FILE_SIZE}}\" type=\"audio/mpeg\"/>\n  <itunes:duration>{{POST_MD::DURATION}}</itunes:duration>\n  <itunes:episodeType>full</itunes:episodeType>\n  <itunes:explicit>false</itunes:explicit>\n</item>\n",
+        "css": "",
+        "js": "",
+        "is_global": true,
+        "is_wrapper": false,
+        "is_ai_doc": false,
+        "memo": "ポッドキャストのエピソード1件分（XML）です。IDが podcast のXMLページに {{NAV_CARDS:podcast:podcast_item:sort=new}} と書くと、ページごとにこの形の <item> を並べ、組み込みの podcast.xml の代わりに配信します。音声のURLは {{MEDIA_URL}} とファイル名を組み合わせて作ります。AUDIO_FILE にURLを書いている場合（Cloud版）は {{MEDIA_URL}} を消します。MP3でない音声は type を変えます。"
+      },
       "sample_card": {
         "html": "<a href=\"{{PAGE_URL}}\" class=\"sample-card {{IS_ACTIVE}}\">\n  <div class=\"sample-card-thumb\" style=\"background-image:url('{{OGP_IMAGE}}');\">\n    <span class=\"sample-card-new\">{{IS_NEW:30}}</span>\n  </div>\n  <div class=\"sample-card-body\">\n    <h3 class=\"sample-card-title\">{{TITLE}}</h3>\n    <p class=\"sample-card-desc\">{{DESCRIPTION}}</p>\n    <p class=\"sample-card-date\">{{UPDATE_DATE:JP}}</p>\n  </div>\n</a>",
         "css": ".nav-cards {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));\n  gap: 20px;\n  margin: 20px 0;\n}\n.sample-card {\n  display: block;\n  border-radius: 12px;\n  overflow: hidden;\n  text-decoration: none;\n  color: inherit;\n  background: #fff;\n  box-shadow: 0 2px 8px rgba(0,0,0,0.08);\n  transition: transform 0.2s, box-shadow 0.2s;\n}\n.sample-card:hover {\n  transform: translateY(-6px);\n  box-shadow: 0 12px 24px rgba(0,0,0,0.12);\n}\n.sample-card-thumb {\n  position: relative;\n  height: 160px;\n  background-color: #fff7ed;\n  background-size: cover;\n  background-position: center;\n}\n.sample-card-new {\n  position: absolute;\n  top: 10px;\n  left: 10px;\n  background: #f97316;\n  color: #fff;\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 3px 10px;\n  border-radius: 999px;\n}\n.sample-card-new:empty { display: none; }\n.sample-card-body { padding: 16px; }\n.sample-card-title { margin: 0 0 8px; font-size: 1.1rem; color: #1e293b; }\n.sample-card-desc { margin: 0 0 10px; font-size: 0.88rem; color: #64748b; line-height: 1.5; }\n.sample-card-date { margin: 0; font-size: 0.75rem; color: #94a3b8; }\n.sample-card.active { outline: 2px solid #f97316; }",
@@ -570,6 +579,15 @@
         "is_wrapper": false,
         "is_ai_doc": false,
         "memo": "One entry of a catalog (JSON). {{NAV_CARDS:category:json_item:sep=,}} lists one of these per page. Values are escaped for JSON."
+      },
+      "podcast_item": {
+        "html": "<item>\n  <title>{{TITLE}}</title>\n  <link>{{PAGE_URL}}</link>\n  <guid>{{PAGE_URL}}</guid>\n  <description>{{DESCRIPTION}}</description>\n  <pubDate>{{UPDATE_DATE:RFC}}</pubDate>\n  <enclosure url=\"{{MEDIA_URL}}{{POST_MD::AUDIO_FILE}}\" length=\"{{POST_MD::FILE_SIZE}}\" type=\"audio/mpeg\"/>\n  <itunes:duration>{{POST_MD::DURATION}}</itunes:duration>\n  <itunes:episodeType>full</itunes:episodeType>\n  <itunes:explicit>false</itunes:explicit>\n</item>\n",
+        "css": "",
+        "js": "",
+        "is_global": true,
+        "is_wrapper": false,
+        "is_ai_doc": false,
+        "memo": "One podcast episode (XML). Write {{NAV_CARDS:podcast:podcast_item:sort=new}} in an XML page with the ID podcast to list one <item> like this per page; that page is then served in place of the built-in podcast.xml. The audio URL joins {{MEDIA_URL}} and the file name. If AUDIO_FILE holds a URL (Cloud edition), remove {{MEDIA_URL}}. Change type for audio that is not MP3."
       },
       "sample_card": {
         "html": "<a href=\"{{PAGE_URL}}\" class=\"sample-card {{IS_ACTIVE}}\">\n  <div class=\"sample-card-thumb\" style=\"background-image:url('{{OGP_IMAGE}}');\">\n    <span class=\"sample-card-new\">{{IS_NEW:30}}</span>\n  </div>\n  <div class=\"sample-card-body\">\n    <h3 class=\"sample-card-title\">{{TITLE}}</h3>\n    <p class=\"sample-card-desc\">{{DESCRIPTION}}</p>\n    <p class=\"sample-card-date\">{{UPDATE_DATE}}</p>\n  </div>\n</a>",

@@ -56,6 +56,14 @@ function checked(file:PublicationFile):PublicationFile {
 }
 
 const FEEDS:Record<string,typeof generateSitemapXml>={'/sitemap.xml':generateSitemapXml,'/rss.xml':generateRssXml,'/podcast.xml':generatePodcastXml};
+/** A built public XML page "podcast" publishes /podcast.xml in place of the built-in podcast feed. */
+async function podcastIsPage(env:Env):Promise<boolean> {
+ return !!await env.DB.prepare(`SELECT 1 x FROM posts p JOIN static_pages s ON s.id=p.id WHERE p.id='podcast' AND p.status='public_static' AND ${PAGE_PATH}='/podcast.xml'`).first();
+}
+async function builtInFeeds(env:Env):Promise<string[]> {
+ const page=await podcastIsPage(env);
+ return Object.keys(FEEDS).filter(path=>!(page&&path==='/podcast.xml'));
+}
 // Cross-origin reads (mikanBox DB, the admin export) are allowed once, for every path, in STATIC_HEADERS:
 // rules that matched twice would join the header values and break it.
 // Cloudflare's static delivery types a file by its extension, and in production the type
@@ -76,7 +84,8 @@ const headerRule=(path:string,type:string)=>`${path}\n  Content-Type: ${type}\n`
 async function headersFor(env:Env):Promise<string> {
  const base=STATIC_HEADERS;
  const rules=WILDCARD_TYPES.map(ext=>headerRule('/*.'+ext,outputType('/x.'+ext)));
- for(const [path,type] of Object.entries(FEED_TYPES))rules.push(headerRule(path,type));
+ const feeds=await builtInFeeds(env);
+ for(const [path,type] of Object.entries(FEED_TYPES))if(feeds.includes(path))rules.push(headerRule(path,type));
  const {files,aliases}=await publishedRoutes(env);
  // Aliases first: a page whose alias gets no rule is garbled at its usual URL.
  for(const [source,target] of aliases)if(!/\.html$/.test(target))rules.push(headerRule(source,outputType(target)));
@@ -131,7 +140,7 @@ export async function publicationManifest(env:Env):Promise<PublicationManifest> 
   const media=(await env.DB.prepare('SELECT key,size,hash,source FROM media ORDER BY key').all<{key:string;size:number;hash:string;source:string|null}>()).results;
   for(const file of media)if(safeImage(file.key)&&file.hash)entries.push({path:'/media/'+file.key,kind:'media',id:file.key,size:file.size,hash:file.hash,source:file.source||'/media/'+file.key});
   for(const path of PUBLICATION_PUBLIC_ASSETS)entries.push({path,kind:'asset',id:path,size:null});
-  for(const path of Object.keys(FEEDS))entries.push({path,kind:'feed',id:path,size:null});
+  for(const path of await builtInFeeds(env))entries.push({path,kind:'feed',id:path,size:null});
   entries.push({path:'/_headers',kind:'headers',id:'_headers',size:encode.encode(await headersFor(env)).byteLength});
   if(entries.length>PUBLICATION_FILE_LIMIT)throw new Error('Publication exceeds 20,000 files.');
   entries.push({path:'/_redirects',kind:'redirects',id:'_redirects',size:encode.encode(await redirects(env)).byteLength});
@@ -145,7 +154,7 @@ export async function readPublicationEntry(env:Env,request:Request,path:string):
   if(!safePath(path))return null;
   if(path==='/_redirects')return checked({path,body:encode.encode(await redirects(env)),contentType:'text/plain; charset=utf-8'});
   if(path==='/_headers')return checked({path,body:encode.encode(await headersFor(env)),contentType:'text/plain; charset=utf-8'});
-  if(FEEDS[path]) {
+  if(FEEDS[path]&&(await builtInFeeds(env)).includes(path)) {
     const xml=await FEEDS[path](env,await loadSettings(env),publicRequest(env,request));
     return checked({path,body:encode.encode(xml),contentType:path==='/sitemap.xml'?'application/xml; charset=utf-8':'application/rss+xml; charset=utf-8'});
   }

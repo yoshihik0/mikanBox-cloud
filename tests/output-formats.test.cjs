@@ -302,3 +302,46 @@ test('MCP preview_page is read-only: saved page, unsaved fields, a new page, eve
   const context=(await mcp('get_ai_context')).data;assert.equal(context.documents.at(-1).id,'mikanbox-output-formats');assert.equal(context.count,context.documents.length);
   assert.match(context.documents.at(-1).content_md,/html_md.*md/s);
 });
+
+test('a public XML page "podcast" replaces the built-in /podcast.xml (feed, _headers, preview)',async()=>{
+  const value=env();await sample(value);
+  const item=require('../src/defaults-data.json').ja.components.podcast_item;
+  await saveComponent(value,'podcast_item',item);
+  await savePage(value,'ep1',{title:'Ep <1> & more',status:'public_static',category:'music',description:'First',updated_at:'2026-03-04 05:06:07',
+    content_md:'{{DATA:AUDIO_FILE:GHOST}}ep1.mp3{{/DATA}}\n{{DATA:FILE_SIZE:GHOST}}1234{{/DATA}}\n{{DATA:DURATION:GHOST}}10:00{{/DATA}}'});
+  const t=(key,...a)=>key+(a.length?':'+a.join(','):'');
+  assert.equal(formats.validatePageSave('podcast','',{output_format:'xml'},t),null);
+  await savePage(value,'podcast',{title:'Feed',status:'draft',output_format:'xml',content_md:'<rss><channel><image>{{MEDIA_URL}}cover.jpg</image><d>{{UPDATE_DATE:RFC}}</d>\n{{NAV_CARDS:music:podcast_item:sort=new}}</channel></rss>'});
+  await buildStatic(value,request);
+  let manifest=(await publicationManifest(value)).entries;
+  assert.equal(manifest.find(e=>e.path==='/podcast.xml')?.kind,'feed','a draft page leaves the built-in feed');
+  const read=async path=>{const e=await readPublicationEntry(value,request,path);return e&&{type:e.contentType,body:decode.decode(e.body)};};
+  assert.match((await read('/podcast.xml')).body,/<itunes:author>/);
+  await savePage(value,'podcast',{...await loadPage(value,'podcast'),status:'public_static'});
+  await buildStatic(value,request);
+  manifest=(await publicationManifest(value)).entries;
+  assert.deepEqual(manifest.filter(e=>e.path==='/podcast.xml').map(e=>e.kind),['page']);
+  const feed=await read('/podcast.xml');
+  assert.doesNotMatch(feed.body,/<itunes:author>/);
+  assert.match(feed.body,/<image>https:\/\/www\.example\.test\/media\/cover\.jpg<\/image>/);
+  assert.match(feed.body,/<title>Ep &lt;1&gt; &amp; more<\/title>/);
+  assert.match(feed.body,/<pubDate>\w{3}, \d\d Mar 2026 \d\d:06:07 \+0000<\/pubDate>/);
+  assert.match(feed.body,/<enclosure url="https:\/\/www\.example\.test\/media\/ep1\.mp3" length="1234" type="audio\/mpeg"\/>/);
+  const headers=(await read('/_headers')).body;
+  assert.equal(headers.split('\n').filter(line=>line==='/podcast.xml').length,1,'one Content-Type rule for /podcast.xml');
+  const auth=await login(value);
+  const preview=await call(value,'/preview/podcast.xml',undefined,auth.cookie);
+  assert.match(await preview.text(),/<image>/);
+});
+
+test('HEAD_JS: the first marker outside comments receives the scripts once; others are removed (as in PHP)',async()=>{
+  const value=env();await saveSettings(value,{...site});
+  await saveComponent(value,'_layout',{html:'<html><head><!-- {{HEAD_JS}} -->{{HEAD_JS}}</head><body>{{CONTENT}}{{ head_js }}</body></html>',is_wrapper:true});
+  await saveComponent(value,'part',{html:'<b>part</b>',js:'window.part=1;'});
+  await savePage(value,'js',{title:'JS',status:'draft',content_md:'{{COMPONENT:part}}',js:'window.page=1;'});
+  const html=(await new MikanBoxRenderer(value,site,request).render('js',true)).html;
+  assert.equal(html.split('window.part=1;').length-1,1);assert.equal(html.split('window.page=1;').length-1,1);
+  assert.ok(html.indexOf('window.page=1;')<html.indexOf('</head>'));
+  assert.ok(html.includes('<!-- {{HEAD_JS}} -->'));
+  assert.doesNotMatch(html.replace('<!-- {{HEAD_JS}} -->',''),/head_js/i);
+});

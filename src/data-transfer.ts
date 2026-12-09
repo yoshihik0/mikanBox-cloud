@@ -63,8 +63,8 @@ function collectMediaReference(value:string,used:Set<string>) {
 }
 
 function collectMedia(text:string,used:Set<string>,script=false) {
- const references=/(?:\b(?:src|poster)\s*=\s*|<link\b[^>]*?\bhref\s*=\s*|\burl\(\s*|!\[[^\]\n]*\]\(\s*)["']?([^\s"'<>\)]+)|\{\{\s*(?:IMAGE|AUDIO|VIDEO):\s*([^}\s]+)\s*\}\}/gi;
- for(const match of text.matchAll(references))collectMediaReference(match[1]??match[2],used);
+ const references=/(?:\b(?:src|poster)\s*=\s*|<link\b[^>]*?\bhref\s*=\s*|\burl\(\s*|!\[[^\]\n]*\]\(\s*)["']?([^\s"'<>\)]+)|\{\{\s*(?:IMAGE|AUDIO|VIDEO):\s*([^}\s]+)\s*\}\}|\{\{\s*MEDIA_URL\s*\}\}([A-Za-z0-9_.-]+)/gi;
+ for(const match of text.matchAll(references))collectMediaReference(match[1]??match[2]??match[3],used);
  if(script) {
   for(const [,path] of text.matchAll(/["']((?:\{\{\s*(?:SITE_URL|BASE_URL)\s*\}\}\/|(?:\.{1,2}\/)*|\/)media\/[^"'\s<>]+)["']/gi))collectMediaReference(path,used);
  }

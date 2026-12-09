@@ -21,7 +21,8 @@ export async function publicationStatus(env:Env,origin:string,list:Array<{id:str
  for(const row of list){
   const status=normalizeStatus(row.data.status||'draft'),url=base+publicUrlPath(row.id,row.data);
   const page=built.get(row.id),path=publishedPath(row.id,row.data);
-  const onSite=paths.has(path);
+  // /podcast.xml is the built-in feed unless the page "podcast" is published there.
+  const onSite=paths.has(path)&&!(path==='/podcast.xml'&&status!=='public_static');
   const current=status==='public_static'&&!!page&&page.source_hash===await sourceHash(row.data)&&!!publishedAt&&page.built_at<=publishedAt;
   const state=current&&onSite?'live':onSite?'stale':'none';
   if(state!=='live'&&(status==='public_static'||onSite))stale++;

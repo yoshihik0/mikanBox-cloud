@@ -16,8 +16,9 @@ export const OUTPUT_FORMATS: OutputFormat[] = ['html', 'html_md', 'md', 'json', 
 export const DATA_FORMATS: OutputFormat[] = ['json', 'xml', 'csv', 'txt', 'js', 'css'];
 /** Extensions the URL rules give a meaning to (/id.<extension>). */
 export const OUTPUT_EXTENSIONS = ['html', 'md', ...DATA_FORMATS] as const;
-/** System files a page must not take over with its ID and extension. */
-export const RESERVED_OUTPUT_FILES = ['sitemap.xml', 'rss.xml', 'podcast.xml'];
+/** System files a page must not take over with its ID and extension. podcast.xml is not one:
+ *  a public XML page "podcast" replaces the built-in podcast feed. */
+export const RESERVED_OUTPUT_FILES = ['sitemap.xml', 'rss.xml'];
 
 export const isDataFormat = (format: unknown): boolean => DATA_FORMATS.includes(format as OutputFormat);
 /** mikanBox DB (2.18.0): replaces the former "DB" status. */

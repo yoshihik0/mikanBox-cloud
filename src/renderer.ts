@@ -377,8 +377,15 @@ export class MikanBoxRenderer {
     html = this.enforceStandardMode(html);
     if (pageData.js) this.javascriptBuffer.set('page:'+pageId, pageData.js);
     const jsTags = [...this.javascriptBuffer.values()].map(js=>`<script>${js.replace(/<\/script/gi, '<\\/script')}</script>`).join('\n');
-    if (/\{\{\s*HEAD_JS\s*\}\}/i.test(html)) html=html.replace(/\{\{\s*HEAD_JS\s*\}\}/gi,()=>jsTags);
-    else if (jsTags) html=html.includes('</body>')?html.replace('</body>',jsTags+'</body>'):html+jsTags;
+    // {{HEAD_JS}}: the first one outside comments and raw-text elements receives the scripts (like
+    // {{HEAD_CSS}}); any others are removed, so no script runs twice. Without one, before </body>.
+    let jsInserted=false;
+    html=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>|\{\{\s*HEAD_JS\s*\}\}/gi,match=>{
+      if(!match.startsWith('{{'))return match;
+      if(jsInserted)return '';
+      jsInserted=true;return jsTags;
+    });
+    if (!jsInserted && jsTags) html=html.includes('</body>')?html.replace('</body>',()=>jsTags+'</body>'):html+jsTags;
     if (hasAiQuestion) {
       const pageAttribute = publicPageUrl ? ` data-page-url="${escapeHtml(publicPageUrl)}"` : '';
       const aiScript = `<script src="/mikanbox/ai-question.js"${pageAttribute} defer></script>`;
@@ -572,6 +579,7 @@ export class MikanBoxRenderer {
       KEYWORDS: value(pageKeywords),
       SITE_URL: url(siteUrl),
       BASE_URL: url(siteUrl),
+      MEDIA_URL: url(this.mediaBaseUrl()),
       PAGE_URL: url(pageFullUrl),
       UPDATE_DATE: value((pageData.updated_at || new Date().toISOString()).slice(0, 10)),
     };
@@ -583,7 +591,7 @@ export class MikanBoxRenderer {
     // PAGE_URL:ID — URL of another page, with its extension (and ?v= for data pages).
     text = await replaceAsync(text, /\{\{\s*PAGE_URL:\s*([A-Za-z0-9_\-\/]+)\s*\}\}/g, async (_m, target) => this.escapeUrl(await this.pageUrlTag(target)));
 
-    // UPDATE_DATE:JP / UPDATE_DATE:SLASH
+    // UPDATE_DATE:JP / UPDATE_DATE:SLASH / UPDATE_DATE:RFC
     const rawDate = pageData.updated_at || new Date().toISOString();
     text = text.replace(/\{\{\s*UPDATE_DATE:([A-Z]+)\s*\}\}/g, (_, fmt) => this.escapeValue(this.formatDate(rawDate, fmt)));
 
@@ -604,7 +612,14 @@ export class MikanBoxRenderer {
     if (format === 'SLASH') {
       return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
     }
+    // RFC 822, for RSS and podcast feeds (the same form as the built-in feeds).
+    if (format === 'RFC') return d.toUTCString().replace('GMT', '+0000');
     return d.toISOString().slice(0, 10);
+  }
+
+  /** The media folder's URL, ending in "/" ({{MEDIA_URL}}): media files live on the public site. */
+  private mediaBaseUrl(): string {
+    return this.getSiteUrl().replace(/\/$/, '') + '/media/';
   }
 
   private isNew(dateStr: string, days: number): boolean {
@@ -833,7 +848,7 @@ if(q)location.replace('https://www.google.com/search?'+new URLSearchParams({q:q,
       href.replace(/\u200B?&lt;!--MKNTG([a-zA-Z0-9+/=]+)--&gt;\u200B?/g, (placeholder, b64: string) => {
         try {
           const tag = decodeURIComponent(escape(atob(b64)));
-          return /^\{\{\s*(?:SITE_URL|BASE_URL|PAGE_URL(?::[A-Za-z0-9_\-\/]+)?)\s*\}\}$/.test(tag) ? tag : placeholder;
+          return /^\{\{\s*(?:SITE_URL|BASE_URL|MEDIA_URL|PAGE_URL(?::[A-Za-z0-9_\-\/]+)?)\s*\}\}$/.test(tag) ? tag : placeholder;
         } catch { return placeholder; }
       }) + '"');
   }
@@ -1047,11 +1062,12 @@ if(q)location.replace('https://www.google.com/search?'+new URLSearchParams({q:q,
       const imgHtml = img ? `<div class="nav-card-img"><img src="${img}" alt="" loading="lazy" decoding="async"></div>` : '';
       return `<a href="${link}" class="nav-card">${imgHtml}<div class="nav-card-content"><h3 class="nav-card-title">${title}</h3>${desc ? `<p class="nav-card-desc">${desc}</p>` : ''}</div></a>`;
     }
-    const values: Record<string, string> = { TITLE: title, DESCRIPTION: desc, LINK: link, OGP_IMAGE: img, PAGE_URL: link, UPDATE_DATE: updateDate, IS_ACTIVE: isActive };
-    let itemHtml = customTemplate.replace(/\{\{(TITLE|DESCRIPTION|LINK|OGP_IMAGE|PAGE_URL|UPDATE_DATE|IS_ACTIVE)\}\}/g, (_m, key: string) => values[key]);
+    const mediaUrl = isHtml ? this.mediaBaseUrl() : this.escapeUrl(this.mediaBaseUrl());
+    const values: Record<string, string> = { TITLE: title, DESCRIPTION: desc, LINK: link, OGP_IMAGE: img, PAGE_URL: link, UPDATE_DATE: updateDate, IS_ACTIVE: isActive, MEDIA_URL: mediaUrl };
+    let itemHtml = customTemplate.replace(/\{\{(TITLE|DESCRIPTION|LINK|OGP_IMAGE|PAGE_URL|UPDATE_DATE|IS_ACTIVE|MEDIA_URL)\}\}/g, (_m, key: string) => values[key]);
     itemHtml = itemHtml.replace(/\{\{\s*CATEGORY(?::\s*(all)\s*)?\}\}/g, (_m, all) => this.formatCategories(postInfo.category || '', !!all));
     const rawDate = postInfo.updated_at || new Date().toISOString();
-    itemHtml = itemHtml.replace(/\{\{UPDATE_DATE:([A-Z]+)\}\}/g, (_, fmt) => this.formatDate(rawDate, fmt));
+    itemHtml = itemHtml.replace(/\{\{UPDATE_DATE:([A-Z]+)\}\}/g, (_, fmt) => esc(this.formatDate(rawDate, fmt)));
     itemHtml = itemHtml.replace(/\{\{IS_NEW:(\d+)\}\}/g, (_, d) => this.isNew(rawDate, parseInt(d, 10)) ? 'new' : '');
     // Expand POST_MD:: tags using this card's own DATA blocks
     if (postInfo.content_md) {
@@ -1300,7 +1316,7 @@ if(q)location.replace('https://www.google.com/search?'+new URLSearchParams({q:q,
 
   /** Functions and decoration that mean nothing outside an HTML page. */
   private removeFunctionalTags(text: string): string {
-    return text.replace(/\{\{\s*(?:AI_QUESTION(?::[^}]*)?|SEARCH_RESULTS(?::[^}]*)?|CONTENT|HEAD_CSS|IS_ACTIVE)\s*\}\}/gu, '');
+    return text.replace(/\{\{\s*(?:AI_QUESTION(?::[^}]*)?|SEARCH_RESULTS(?::[^}]*)?|CONTENT|HEAD_CSS|HEAD_JS|IS_ACTIVE)\s*\}\}/gu, '');
   }
 
   /** In data pages, a component is inserted as plain text (no scope wrapper, CSS or JS). */

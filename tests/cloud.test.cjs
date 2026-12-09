@@ -431,7 +431,7 @@ test('fresh setup installs standard content and AI instruction IDs without overw
   const {installDefaults}=require('../.test-build/src/defaults.js');
   const env=environment();await login(env);
   assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM posts').get().n,11);
-  assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM components').get().n,13);
+  assert.equal(env.sqlite.prepare('SELECT COUNT(*) n FROM components').get().n,14);
   // The sample DB page uses the output format "mikanBox DB" (2.18.0), never the former status.
   assert.equal(env.sqlite.prepare("SELECT COUNT(*) n FROM posts WHERE status='db'").get().n,0);
   assert.equal((await loadPage(env,'sample_data')).output_format,'db');
